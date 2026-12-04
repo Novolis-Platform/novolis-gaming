@@ -1,6 +1,6 @@
 # Release
 
-Packages publish to **GitHub Packages** on merge to `main` (`2026.1.*` versioning).
+Packages publish to **GitHub Packages** on merge to `main` (`2027.0.*` versioning).
 
 1. PR passes CI (`novolis-workflows` reusable build)
 2. Merge to `main`

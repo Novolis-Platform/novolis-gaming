@@ -18,7 +18,7 @@ dotnet test tests/Novolis.Gaming.Unit
 ## Consume from GPR
 
 ```bash
-dotnet add package Novolis.Game.Identity.Abstractions --version 2026.1.*
+dotnet add package Novolis.Game.Identity.Abstractions --version 2027.0.*
 ```
 
 Restore uses `nuget.org` + `https://nuget.pkg.github.com/Novolis-Platform/index.json` only.
