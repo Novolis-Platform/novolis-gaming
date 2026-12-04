@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - GitHub Packages auth for `Novolis.*` (see [novolis-governance nuget setup](https://github.com/Novolis-Platform/novolis-governance/blob/main/docs/nuget-setup.md))
 
 ## Clone and build
