@@ -19,14 +19,18 @@ public static class Noise
     {
         var x0 = (int)MathF.Floor(x);
         var z0 = (int)MathF.Floor(z);
-        var tx = Smooth(x - x0);
-        var tz = Smooth(z - z0);
-        var n00 = HashToFloat(seed, x0, z0);
-        var n10 = HashToFloat(seed, x0 + 1, z0);
-        var n01 = HashToFloat(seed, x0, z0 + 1);
-        var n11 = HashToFloat(seed, x0 + 1, z0 + 1);
-        var nx0 = Lerp(n00, n10, tx);
-        var nx1 = Lerp(n01, n11, tx);
+        return BilinearValue2D(
+            seed,
+            x0,
+            z0,
+            Smooth(x - x0),
+            Smooth(z - z0));
+    }
+
+    private static float BilinearValue2D(ulong seed, int x0, int z0, float tx, float tz)
+    {
+        var nx0 = Lerp(HashToFloat(seed, x0, z0), HashToFloat(seed, x0 + 1, z0), tx);
+        var nx1 = Lerp(HashToFloat(seed, x0, z0 + 1), HashToFloat(seed, x0 + 1, z0 + 1), tx);
         return Lerp(nx0, nx1, tz);
     }
 

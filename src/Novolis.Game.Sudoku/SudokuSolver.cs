@@ -6,9 +6,14 @@ namespace Novolis.Game.Sudoku;
 /// </summary>
 public sealed class SudokuSolver
 {
+    readonly SudokuSolverSearchEngine _searchEngine;
+
     /// <summary>Creates a solver for a ruleset.</summary>
-    public SudokuSolver(SudokuRuleSet? ruleset = null) =>
+    public SudokuSolver(SudokuRuleSet? ruleset = null)
+    {
         Ruleset = ruleset ?? ClassicSudokuRuleSet.Default;
+        _searchEngine = new SudokuSolverSearchEngine(this);
+    }
 
     /// <summary>Rules used for candidates, validation, and search.</summary>
     public SudokuRuleSet Ruleset { get; }
@@ -34,7 +39,7 @@ public sealed class SudokuSolver
         var state = new SearchState(maximumSolutions, options.CaptureSteps);
         var working = board.Clone();
         var path = new List<SudokuSolveStep>();
-        if (!Propagate(working, state, path))
+        if (!_searchEngine.Propagate(working, state, path))
         {
             return state.CreateResult(
                 SudokuSolveStatus.Unsolvable,
@@ -61,7 +66,7 @@ public sealed class SudokuSolver
                 steps: path);
         }
 
-        Search(state, working, depth: 0, path);
+        _searchEngine.Search(state, working, depth: 0, path);
         var status = state.Solutions.Count switch
         {
             0 => SudokuSolveStatus.Unsolvable,
@@ -114,183 +119,7 @@ public sealed class SudokuSolver
         return candidates;
     }
 
-    private void Search(
-        SearchState state,
-        SudokuBoard board,
-        int depth,
-        List<SudokuSolveStep> path)
-    {
-        if (state.Solutions.Count >= state.MaximumSolutions)
-            return;
-
-        if (!Propagate(board, state, path))
-        {
-            state.Backtracks++;
-            return;
-        }
-
-        if (board.IsComplete)
-        {
-            state.Solutions.Add(board.Clone());
-            if (state.FirstSolutionSteps is null)
-                state.FirstSolutionSteps = path.ToArray();
-            return;
-        }
-
-        var (cellIndex, candidates) = FindMinimumRemainingValue(board);
-        if (cellIndex < 0 || candidates.IsEmpty)
-        {
-            state.Backtracks++;
-            return;
-        }
-
-        foreach (var value in candidates.Values())
-        {
-            if (state.Solutions.Count >= state.MaximumSolutions)
-                return;
-
-            state.SearchNodes++;
-            state.MaxSearchDepth = System.Math.Max(state.MaxSearchDepth, depth + 1);
-            var branch = board.Clone();
-            branch.Set(cellIndex, value);
-            var branchPath = new List<SudokuSolveStep>(path);
-            if (state.CaptureSteps)
-            {
-                branchPath.Add(new SudokuSolveStep(
-                    cellIndex,
-                    value,
-                    SudokuTechnique.Guess,
-                    $"Tried {value} at cell {cellIndex} using minimum remaining values."));
-            }
-
-            var solutionCountBefore = state.Solutions.Count;
-            Search(state, branch, depth + 1, branchPath);
-            if (state.Solutions.Count == solutionCountBefore)
-                state.Backtracks++;
-        }
-    }
-
-    private bool Propagate(
-        SudokuBoard board,
-        SearchState state,
-        List<SudokuSolveStep> path)
-    {
-        while (true)
-        {
-            var changed = false;
-            for (var cellIndex = 0; cellIndex < SudokuConstants.CellCount; cellIndex++)
-            {
-                if (board.Get(cellIndex) != SudokuConstants.Empty)
-                    continue;
-
-                var candidates = GetCandidates(board, cellIndex);
-                if (candidates.IsEmpty)
-                    return false;
-                if (!candidates.IsSingle)
-                    continue;
-
-                var value = candidates.SingleValue;
-                Place(
-                    board,
-                    state,
-                    path,
-                    cellIndex,
-                    value,
-                    SudokuTechnique.NakedSingle,
-                    $"Only candidate for cell {cellIndex}.");
-                changed = true;
-            }
-
-            if (changed)
-                continue;
-
-            foreach (var unit in Ruleset.Units)
-            {
-                for (byte value = 1; value <= SudokuConstants.SymbolCount; value++)
-                {
-                    var existing = unit.Cells.Any(cell => board.Get(cell) == value);
-                    if (existing)
-                        continue;
-
-                    var possibleCells = unit.Cells
-                        .Where(cell => board.Get(cell) == SudokuConstants.Empty)
-                        .Where(cell => GetCandidates(board, cell).Contains(value))
-                        .ToArray();
-                    if (possibleCells.Length == 0)
-                        return false;
-                    if (possibleCells.Length != 1)
-                        continue;
-
-                    var cellIndex = possibleCells[0];
-                    Place(
-                        board,
-                        state,
-                        path,
-                        cellIndex,
-                        value,
-                        SudokuTechnique.HiddenSingle,
-                        $"{value} appears only once as a candidate in {unit.Id}.");
-                    changed = true;
-                    break;
-                }
-
-                if (changed)
-                    break;
-            }
-
-            if (!changed)
-                return true;
-        }
-    }
-
-    private static void Place(
-        SudokuBoard board,
-        SearchState state,
-        List<SudokuSolveStep> path,
-        int cellIndex,
-        byte value,
-        SudokuTechnique technique,
-        string reason)
-    {
-        board.Set(cellIndex, value);
-        state.LogicalSteps++;
-        if (state.CaptureSteps)
-        {
-            path.Add(new SudokuSolveStep(
-                cellIndex,
-                value,
-                technique,
-                reason));
-        }
-    }
-
-    private (int CellIndex, CandidateMask Candidates) FindMinimumRemainingValue(
-        SudokuBoard board)
-    {
-        var selectedCell = -1;
-        var selectedCandidates = CandidateMask.None;
-        var smallestCount = int.MaxValue;
-
-        for (var cellIndex = 0; cellIndex < SudokuConstants.CellCount; cellIndex++)
-        {
-            if (board.Get(cellIndex) != SudokuConstants.Empty)
-                continue;
-
-            var candidates = GetCandidates(board, cellIndex);
-            if (candidates.Count < smallestCount)
-            {
-                selectedCell = cellIndex;
-                selectedCandidates = candidates;
-                smallestCount = candidates.Count;
-                if (smallestCount <= 2)
-                    break;
-            }
-        }
-
-        return (selectedCell, selectedCandidates);
-    }
-
-    private sealed class SearchState(int maximumSolutions, bool captureSteps)
+    internal sealed class SearchState(int maximumSolutions, bool captureSteps)
     {
         public int MaximumSolutions { get; } = maximumSolutions;
         public bool CaptureSteps { get; } = captureSteps;

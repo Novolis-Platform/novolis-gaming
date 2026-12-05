@@ -42,35 +42,12 @@ public sealed class InfiniteChunkStream
     public void Update(float focusX, float focusZ)
     {
         var center = WorldToChunk(focusX, focusZ);
-        _scratch.Clear();
-        for (var dz = -Radius; dz <= Radius; dz++)
-        for (var dx = -Radius; dx <= Radius; dx++)
-            _scratch.Add(new ChunkCoord(center.X + dx, center.Z + dz));
-
-        foreach (var coord in _scratch)
-        {
-            if (_loaded.Add(coord))
-                ChunkLoaded?.Invoke(coord);
-        }
-
-        List<ChunkCoord>? toRemove = null;
-        foreach (var coord in _loaded)
-        {
-            var keep = Math.Abs(coord.X - center.X) <= Radius
-                       && Math.Abs(coord.Z - center.Z) <= Radius;
-            if (keep)
-                continue;
-            toRemove ??= [];
-            toRemove.Add(coord);
-        }
-
-        if (toRemove is null)
-            return;
-
-        foreach (var coord in toRemove)
-        {
-            _loaded.Remove(coord);
-            ChunkUnloaded?.Invoke(coord);
-        }
+        InfiniteChunkStreamUpdate.Sync(
+            center,
+            Radius,
+            _loaded,
+            _scratch,
+            ChunkLoaded,
+            ChunkUnloaded);
     }
 }

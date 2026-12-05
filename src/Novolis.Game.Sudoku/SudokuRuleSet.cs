@@ -68,48 +68,6 @@ public class SudokuRuleSet
     }
 
     /// <summary>Checks all unit and registered constraint rules.</summary>
-    public SudokuValidationResult Validate(SudokuBoard board)
-    {
-        ArgumentNullException.ThrowIfNull(board);
-        var errors = new List<string>();
-
-        foreach (var unit in Units)
-        {
-            var seen = new Dictionary<byte, int>();
-            foreach (var cellIndex in unit.Cells)
-            {
-                var value = board.Get(cellIndex);
-                if (value == SudokuConstants.Empty)
-                    continue;
-
-                if (seen.TryGetValue(value, out var previousCell))
-                {
-                    errors.Add(
-                        $"{unit.Id} repeats {value} at cells {previousCell} and {cellIndex}.");
-                }
-                else
-                {
-                    seen[value] = cellIndex;
-                }
-            }
-        }
-
-        foreach (var constraint in Constraints)
-        {
-            for (var cellIndex = 0; cellIndex < SudokuConstants.CellCount; cellIndex++)
-            {
-                var value = board.Get(cellIndex);
-                if (value != SudokuConstants.Empty
-                    && !constraint.Allows(board, cellIndex, value))
-                {
-                    errors.Add(
-                        $"{constraint.Id} rejects value {value} at cell {cellIndex}.");
-                }
-            }
-        }
-
-        return errors.Count == 0
-            ? SudokuValidationResult.Valid
-            : new SudokuValidationResult(false, errors);
-    }
+    public SudokuValidationResult Validate(SudokuBoard board) =>
+        SudokuRuleSetValidation.Validate(board, Units, Constraints);
 }
